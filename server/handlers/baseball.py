@@ -243,12 +243,12 @@ async def build_baseball_game_response(
       home_score = calc_home
       away_score = calc_away
 
-  # League normalization: API name → fallback to ID lookup → default
+  # League normalization: API name → full id→name map → neutral.
+  # 한 리그가 여러 league_id 를 쓰므로 전체 맵으로 해석. 미해석 시 빈 값.
   league_name = (game_info.get("league_name") or "").strip()
   if not league_name:
     league_id = str(game_info.get("league_id", ""))
-    id_to_name = {v: k for k, v in client.get_league_id_map().items()}
-    league_name = id_to_name.get(league_id, "KBO리그")
+    league_name = client.get_league_name_map().get(league_id, "")
   league = league_name
 
   result: Dict[str, Any] = {

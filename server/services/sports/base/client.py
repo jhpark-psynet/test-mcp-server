@@ -185,6 +185,16 @@ class BaseSportsClient(ABC):
         """
         return {}
 
+    def get_league_name_map(self) -> Dict[str, str]:
+        """Return league ID -> name mapping (covers all known league IDs).
+
+        Unlike ``get_league_id_map`` (one ID per league), this resolves every
+        known league ID — including the multiple IDs a single league may use —
+        which is required for endpoints that return only ``league_id``.
+        """
+        from server.services.leagues import load_league_name_map
+        return load_league_name_map(self.get_sport_name())
+
     def get_team_name_map(self) -> Dict[str, str]:
         """Return team ID -> display name mapping.
 

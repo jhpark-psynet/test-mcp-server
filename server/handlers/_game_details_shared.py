@@ -317,8 +317,8 @@ async def _get_lineup_data(
         is_starter = pos_no in starter_positions
 
         lineup.append({
-          "playerId": player.get("player_id", ""),
-          "name": player.get("player_name", "Unknown"),
+          "playerId": player.get("player_id") or "",
+          "name": player.get("player_name") or "Unknown",
           "number": safe_int(player.get("back_no"), 0),
           "position": position,
           "isStarter": is_starter,

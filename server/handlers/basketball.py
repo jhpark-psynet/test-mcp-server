@@ -35,8 +35,8 @@ def _build_basketball_player_data(player: Dict[str, Any]) -> Dict[str, Any]:
 
   data: Dict[str, Any] = {
     "number": safe_int(player.get("back_no"), 0),
-    "name": player.get("player_name", "Unknown"),
-    "position": player.get("position") or player.get("pos_sc", "-"),
+    "name": player.get("player_name") or "Unknown",
+    "position": player.get("position") or player.get("pos_sc") or "-",
     "minutes": minutes,
     "points": safe_int(player.get("tot_pts") or player.get("tot_score"), 0),
     "rebounds": safe_int(player.get("treb_cn"), 0),
@@ -177,10 +177,10 @@ async def build_basketball_game_response(
   match_date = game_info.get("match_date", "")
   formatted_date = f"{match_date[4:6]}.{match_date[6:8]}" if len(match_date) >= 8 else ""
 
-  # 리그 이름
+  # 리그 이름 (totalInfo gameInfo 는 league_name 없이 league_id 만 주는 경우가 있음)
+  # 한 리그가 여러 league_id 를 쓰므로 전체 id->name 맵으로 해석. 미해석 시 빈 값.
   league_id = game_info.get("league_id", "")
-  _league_id_to_name = {v: k for k, v in client.get_league_id_map().items()}
-  league_name = game_info.get("league_name") or _league_id_to_name.get(league_id) or "NBA"
+  league_name = game_info.get("league_name") or client.get_league_name_map().get(league_id, "")
 
   # 데이터 섹션 추출 (방어적 타입 체크)
   def _as_dict(val: Any) -> Dict[str, Any]:
