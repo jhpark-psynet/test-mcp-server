@@ -42,3 +42,9 @@ Thumbs.db
 logs/
 *.log
 .worktrees/
+
+# Generated API Docs
+psynet_api_list.md
+
+# ssh info
+.sshinfo
