@@ -153,6 +153,11 @@ ENV=production .venv/bin/gunicorn server.main:app \
 
 ### 백그라운드 실행
 
+> ⚠️ **systemd 서비스(`mcp-server`)를 등록한 서버에서는 nohup이나 `scripts/start.sh`로 수동 실행하지 마세요.**
+> 수동으로 띄운 프로세스가 8000 포트를 점유하면 systemd 서비스가 `Address already in use`로 5초마다 재시작에 실패하고,
+> 그 에러가 `logs/error.log`에 무한히 쌓입니다(실제로 수 GB까지 증가한 사례 있음).
+> systemd를 쓰는 서버에서는 `sudo systemctl start|stop|restart mcp-server`만 사용하세요.
+
 ```bash
 # nohup 사용
 source .venv/bin/activate
@@ -193,6 +198,9 @@ sudo cat > /etc/systemd/system/mcp-server.service << 'EOF'
 [Unit]
 Description=Test MCP Server
 After=network.target
+# 5분 내 5회 실패 시 재시작 중단 (포트 충돌 등으로 무한 재시작 → error.log 수 GB 폭증 방지)
+StartLimitIntervalSec=300
+StartLimitBurst=5
 
 [Service]
 Type=exec
@@ -538,30 +546,36 @@ fi
 
 ### 로그 로테이션
 
-애플리케이션 로그는 자동으로 로테이션됩니다:
-- 파일 크기: 10MB
-- 보관 개수: 5개
-
-Gunicorn 로그는 logrotate로 관리할 수 있습니다:
+`logs/*.log` 전체(server/access/error)를 logrotate로 관리합니다:
 
 ```bash
-# /etc/logrotate.d/mcp-server
+# /etc/logrotate.d/mcp-server (root 권한 필요)
 # username을 실제 사용자명으로 변경하세요
 cat > /etc/logrotate.d/mcp-server << 'EOF'
 /home/username/apps/test-mcp-server/logs/*.log {
+    su username username
     daily
-    rotate 7
+    maxsize 50M
+    rotate 14
     compress
     delaycompress
     missingok
     notifempty
-    create 644 username username
-    postrotate
-        systemctl reload mcp-server > /dev/null 2>&1 || true
-    endscript
+    copytruncate
+    dateext
+    dateformat -%Y%m%d-%s
 }
 EOF
+
+# 설정 검증 (아무것도 변경하지 않음)
+logrotate -d /etc/logrotate.d/mcp-server
 ```
+
+- `copytruncate`: Gunicorn/Python 로거 모두 append 모드라 reload(HUP) 없이 안전하게 로테이션됩니다.
+  (`systemctl reload`는 워커를 재시작하므로 사용하지 않습니다.)
+- `maxsize 50M`: 하루가 지나지 않아도 50MB 초과 시 다음 logrotate 실행 때 로테이션됩니다.
+- `su username username`: logs 디렉토리 소유자가 root가 아니므로 필요합니다.
+- 앱의 `RotatingFileHandler`(10MB)는 남아 있지만, logrotate가 매일 비우므로 실제로는 동작하지 않습니다.
 
 ### 실시간 로그 확인
 
@@ -604,6 +618,14 @@ netstat -tlnp | grep 8000
 
 # 해당 프로세스 종료
 kill -9 <PID>
+```
+
+포트를 점유한 프로세스가 수동 실행(nohup, `scripts/start.sh`)한 gunicorn이라면 종료 후 systemd로만 다시 띄우세요:
+
+```bash
+pkill -f "gunicorn server.main:app"
+sudo systemctl reset-failed mcp-server   # StartLimitBurst로 재시작이 중단된 경우
+sudo systemctl start mcp-server
 ```
 
 ### Health Check 실패
